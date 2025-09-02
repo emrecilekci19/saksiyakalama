@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Saksı Yakalama — Büro Saha</title>
+  <title>Saksı Yakalama — Büro Saha (Baloncuklu)</title>
   <style>
     :root{
       --bg:#0e1327; --panel:#171c35; --ink:#e8ecff; --accent:#7be3ff; --ok:#6aff9a; --warn:#ffb86b; --bad:#ff5a5a;
@@ -81,17 +81,59 @@
 
     // ---------- Difficulty ----------
     const DIFF={
-      easy:{ throwEvery:[1.6,2.2], spread:0.11, wind:[-10,10], speed:[580,720] },
-      normal:{ throwEvery:[1.2,1.8], spread:0.16, wind:[-20,20], speed:[660,820] },
-      hard:{ throwEvery:[0.9,1.3], spread:0.22, wind:[-30,30], speed:[760,940] },
+      easy:{   throwEvery:[1.6,2.2], spread:0.10, wind:[-6,6],   speed:[520,640] },
+      normal:{ throwEvery:[1.2,1.8], spread:0.14, wind:[-10,10], speed:[560,700] },
+      hard:{   throwEvery:[0.9,1.3], spread:0.18, wind:[-14,14], speed:[620,760] },
     };
     let settings=DIFF.normal;
 
     // ---------- Entities ----------
-    const thrower={ x:120, y:GROUND-110, w:50, h:110, arm:0, cd:0 };
-    const catcher={ x:W-200, y:GROUND-80, w:46, h:78, vx:0, onGround:true, catching:false, catchTimer:0 };
+    const thrower={ x:120, y:GROUND-110, w:50, h:110, arm:0 };
+    const catcher={ x:W-200, y:GROUND-80, w:46, h:78, vx:0, catching:false, catchTimer:0 };
     let pots=[], shards=[];
     let wind=0, nextThrow=1.4;
+
+    // ---------- Speech Bubbles ----------
+    const say = { thrower:{text:'',t:0}, catcher:{text:'',t:0} };
+    function speak(who,text,dur=1.6){ say[who].text=text; say[who].t=dur; }
+    function drawBubble(x,y,text,align='center'){
+      const pad=8, radius=10;
+      ctx.font='14px system-ui';
+      const lines=text.split('\\n');
+      const w=Math.max(...lines.map(l=>ctx.measureText(l).width))+pad*2;
+      const h=pad*2+lines.length*18;
+      let bx=x, by=y;
+      if(align==='center') bx-=w/2;
+      if(align==='right')  bx-=w;
+      ctx.save();
+      ctx.globalAlpha=0.95;
+      ctx.fillStyle='rgba(0,0,0,0.65)';
+      ctx.strokeStyle='rgba(255,255,255,0.5)';
+      ctx.lineWidth=2;
+      roundRect(bx,by,w,h,radius,true,true);
+      // tail
+      ctx.beginPath();
+      ctx.moveTo(x,by+h);
+      ctx.lineTo(x-8,by+h+10);
+      ctx.lineTo(x+8,by+h);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // text
+      ctx.fillStyle='#e9ecff';
+      lines.forEach((l,i)=>ctx.fillText(l,bx+pad,by+pad+14+i*18));
+      ctx.restore();
+    }
+    function roundRect(x,y,w,h,r,fill,stroke){
+      if(w<2*r) r=w/2; if(h<2*r) r=h/2;
+      ctx.beginPath();
+      ctx.moveTo(x+r,y);
+      ctx.arcTo(x+w,y,x+w,y+h,r);
+      ctx.arcTo(x+w,y+h,x,y+h,r);
+      ctx.arcTo(x,y+h,x,y,r);
+      ctx.arcTo(x,y,x+w,y,r);
+      ctx.closePath();
+      if(fill) ctx.fill();
+      if(stroke) ctx.stroke();
+    }
 
     // ---------- State ----------
     const STATE={MENU:0,PLAY:1,PAUSE:2,WIN:3,LOSE:4};
@@ -100,21 +142,39 @@
     const WIN_TARGET=10;
 
     // ---------- Input ----------
-    const keys={};
+    const keys={}; let spaceDown=false;
     addEventListener('keydown',e=>{
       const k=e.key.toLowerCase(); keys[k]=true;
       if(k==='p') togglePause();
       if(k==='r') reset();
-      if(k===' ') catcher.catching=true;
+      if(k===' ' && !spaceDown){
+        spaceDown=true;
+        catcher.catching=true;
+        if(state===STATE.PLAY){
+          speak('catcher','Bulaşma bana!');
+          setTimeout(()=>speak('thrower','Sen kimsin?\\n b**muyum bulaşayım sana?'),650);
+        }
+      }
     });
     addEventListener('keyup',e=>{
       const k=e.key.toLowerCase(); keys[k]=false;
-      if(k===' ') catcher.catching=false;
+      if(k===' '){ spaceDown=false; catcher.catching=false; }
     });
 
     document.querySelectorAll('.mbtn').forEach(b=>{
       const k=b.dataset.k;
-      b.addEventListener('pointerdown',e=>{e.preventDefault(); if(k==='left') keys['arrowleft']=true; if(k==='right') keys['arrowright']=true; if(k==='catch') catcher.catching=true;});
+      b.addEventListener('pointerdown',e=>{
+        e.preventDefault();
+        if(k==='left') keys['arrowleft']=true;
+        if(k==='right') keys['arrowright']=true;
+        if(k==='catch'){
+          catcher.catching=true;
+          if(state===STATE.PLAY){
+            speak('catcher','Bulaşma bana!');
+            setTimeout(()=>speak('thrower','Sen kimsin?\\n b**muyum bulaşayım sana?'),650);
+          }
+        }
+      });
       b.addEventListener('pointerup',e=>{ if(k==='left') keys['arrowleft']=false; if(k==='right') keys['arrowright']=false; if(k==='catch') catcher.catching=false;});
       b.addEventListener('pointerleave',()=>{ if(k==='left') keys['arrowleft']=false; if(k==='right') keys['arrowright']=false; if(k==='catch') catcher.catching=false;});
     });
@@ -133,7 +193,8 @@
       pots.length=0; shards.length=0;
       catcher.x=W-200; catcher.vx=0; catcher.catching=false; catcher.catchTimer=0;
       lives=3; caught=0; score=0; tSurvive=0; wind=0;
-      nextThrow=rand(...settings.throwEvery);
+      nextThrow=1.3;
+      say.thrower.t=0; say.catcher.t=0;
       state=STATE.MENU; updateHUD();
     }
 
@@ -142,14 +203,16 @@
     // ---------- Physics ----------
     const GRAV=1500;
     function spawnPot(){
-      // Aim throw roughly towards catcher's x with some spread
-      const targetX = catcher.x + catcher.w/2 + rand(-220,220);
-      const dx = Math.max(100, targetX - (thrower.x + thrower.w));
+      const WALL_X = W - 240;
+      const minTarget = WALL_X - 260;
+      const maxTarget = WALL_X - 40;
+      const targetX = clamp(catcher.x + catcher.w/2 + rand(-160,160), minTarget, maxTarget);
+      const dx = Math.max(120, targetX - (thrower.x + thrower.w));
       const v0 = rand(...settings.speed);
-      const t = dx / v0;
-      const vy = -GRAV * t/2 + rand(-60,60); // arc
-      const vx = v0 + wind*0.2;
-      pots.push({ x:thrower.x+thrower.w, y:thrower.y+8, vx, vy, w:28, h:28, r:rand(0,6.28), vr:rand(-6,6), alive:true });
+      const t  = dx / v0;
+      const vy = -GRAV * t * 0.46 + rand(-40,40);
+      const vx = v0 + wind * 0.15;
+      pots.push({ x:thrower.x+thrower.w, y:thrower.y+8, vx, vy, w:28, h:28, r:rand(0,6.28), vr:rand(-5,5) });
       thrower.arm=0.35;
     }
 
@@ -172,31 +235,44 @@
       tSurvive+=dt; score+=dt*5;
       thrower.arm=Math.max(0, thrower.arm-dt);
 
-      // Wind changes slowly
+      // bubble timers
+      if(say.thrower.t>0) say.thrower.t-=dt;
+      if(say.catcher.t>0) say.catcher.t-=dt;
+
+      // wind
       if(Math.random()<0.01){ wind = clamp(wind + rand(-6,6), settings.wind[0], settings.wind[1]); }
 
-      // Throw timing
+      // throws
       nextThrow-=dt;
       if(nextThrow<=0){ spawnPot(); nextThrow = rand(...settings.throwEvery); }
 
-      // Catcher movement
+      // catcher move
       catcher.vx=0;
       if(keys['arrowleft']||keys['a']) catcher.vx=-360;
       if(keys['arrowright']||keys['d']) catcher.vx= 360;
       catcher.x = clamp(catcher.x + catcher.vx*dt, 80, W-80-catcher.w);
 
-      // Catch pose timer
+      // catch pose
       if(catcher.catching){ catcher.catchTimer = 0.15; }
       else catcher.catchTimer = Math.max(0, catcher.catchTimer - dt);
 
-      // Pots
+      // pots
       for(let i=pots.length-1;i>=0;i--){
         const p=pots[i];
         p.vy += GRAV*dt;
         p.vx += wind*dt;
         p.x += p.vx*dt; p.y += p.vy*dt; p.r += p.vr*dt;
 
-        // Ground
+        // desk front invisible wall
+        const WALL_X = W - 240;
+        const WALL_TOP = GROUND - 80;
+        if (p.x + p.w > WALL_X && p.y + p.h > WALL_TOP) {
+          p.x  = WALL_X - p.w;
+          p.vx *= -0.25;
+          p.vy *=  0.65;
+        }
+
+        // ground
         if(p.y + p.h >= GROUND){
           p.y = GROUND - p.h; breakPot(p); pots.splice(i,1);
           lives--; score = Math.max(0, score-15);
@@ -204,28 +280,18 @@
           continue;
         }
 
-        // Catch window (hands area)
-        const hands={ x: catcher.x-6, y: catcher.y-12, w: catcher.w+12, h: 24 };
+        // catch window (slightly bigger)
+        const hands={ x: catcher.x-10, y: catcher.y-16, w: catcher.w+20, h: 30 };
         if(catcher.catchTimer>0 && overlap(p,hands)){
-          // Caught!
           pots.splice(i,1);
           caught++; score+=35;
+          speak('catcher','Yakalandı!');
           if(caught>=WIN_TARGET){ state=STATE.WIN; }
           continue;
         }
 
-        // Out of bounds horizontally
+        // cleanup
         if(p.x<-120 || p.x>W+120){ pots.splice(i,1); }
-      }
-
-      // Shards
-      for(let i=shards.length-1;i>=0;i--){
-        const s=shards[i];
-        s.vy = (s.vy||0) + GRAV*0.7*dt;
-        s.vx *= 0.995;
-        s.x += s.vx*dt; s.y += s.vy*dt; s.life -= dt;
-        if(s.y>=GROUND){ s.y=GROUND; s.vy*=-0.25; s.vx*=0.8; }
-        if(s.life<=0.02) shards.splice(i,1);
       }
 
       updateHUD();
@@ -248,19 +314,20 @@
 
       // thrower (manager)
       drawThrower();
+      if(say.thrower.t>0){ drawBubble(thrower.x+28, thrower.y-54, say.thrower.text, 'center'); }
 
       // catcher (employee)
       drawCatcher();
-
-      // desk near catcher (target zone feel)
+      // desk
       ctx.fillStyle='#273361'; ctx.fillRect(W-240,GROUND-40,200,40);
       ctx.fillStyle='#1f274d'; ctx.fillRect(W-210,GROUND-84,60,36);
       ctx.fillStyle='#0a0f2b'; ctx.fillRect(W-205,GROUND-80,50,26);
+      if(say.catcher.t>0){ drawBubble(catcher.x+catcher.w/2, catcher.y-60, say.catcher.text, 'center'); }
 
-      // wind indicator
+      // wind
       drawWind();
 
-      // pots
+      // pots & shards
       pots.forEach(drawPot);
       shards.forEach(drawShard);
 
@@ -270,37 +337,23 @@
 
     function drawThrower(){
       const m=thrower; ctx.save(); ctx.translate(m.x,m.y);
-      // legs
       ctx.fillStyle='#3a3f66'; ctx.fillRect(6,64,12,36); ctx.fillRect(30,64,12,36);
-      // torso
       ctx.fillStyle='#5a63a9'; ctx.fillRect(0,20,50,50);
-      // head
       ctx.fillStyle='#f3c9a9'; ctx.fillRect(10,0,28,22);
-      // arm
       ctx.save(); ctx.translate(12,28); ctx.rotate(-0.6 - m.arm*2.3); ctx.fillStyle='#5a63a9'; ctx.fillRect(0,-4,34,8); ctx.restore();
-      // side plant
       ctx.fillStyle='#5a8f59'; ctx.fillRect(-16,40,10,14); ctx.fillStyle='#7ccf6a'; ctx.beginPath(); ctx.arc(-11,40,8,Math.PI,0); ctx.fill();
       ctx.restore();
     }
 
     function drawCatcher(){
       const p=catcher; ctx.save(); ctx.translate(p.x,p.y);
-      // shadow
       ctx.fillStyle='rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(p.w/2,p.h,16,7,0,0,Math.PI*2); ctx.fill();
-      // body
       ctx.fillStyle='#88a2ff'; ctx.fillRect(0,20,p.w,52);
       ctx.fillStyle='#394268'; ctx.fillRect(4,62,p.w-8,14);
-      // head
       ctx.fillStyle='#f3c9a9'; ctx.fillRect(6,0,p.w-12,18);
-      // arms / catch pose
       ctx.fillStyle='#88a2ff';
-      if(p.catchTimer>0){
-        ctx.fillRect(-10,26,14,10);
-        ctx.fillRect(p.w-4,26,14,10);
-      }else{
-        ctx.fillRect(-6,26,10,12);
-        ctx.fillRect(p.w-4,26,10,12);
-      }
+      if(p.catchTimer>0){ ctx.fillRect(-10,26,14,10); ctx.fillRect(p.w-4,26,14,10); }
+      else{ ctx.fillRect(-6,26,10,12); ctx.fillRect(p.w-4,26,10,12); }
       ctx.restore();
     }
 
@@ -323,12 +376,10 @@
       ctx.fillStyle='rgba(255,255,255,0.5)';
       ctx.font='12px system-ui';
       ctx.fillText('Rüzgar', 20, 26);
-      // bar
       const cx=80, cy=20, bw=120, bh=8;
       ctx.strokeStyle='rgba(255,255,255,0.35)'; ctx.strokeRect(cx-bw/2, cy-bh/2, bw, bh);
       const n = (wind - settings.wind[0])/(settings.wind[1]-settings.wind[0]);
-      ctx.fillStyle='#7be3ff';
-      ctx.fillRect(cx-bw/2, cy-bh/2, bw*n, bh);
+      ctx.fillStyle='#7be3ff'; ctx.fillRect(cx-bw/2, cy-bh/2, bw*n, bh);
       ctx.restore();
     }
 
