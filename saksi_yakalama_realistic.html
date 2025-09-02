@@ -71,15 +71,15 @@
   </div>
 
   <script>
-    // ---------- Helpers ----------
+    
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const rand=(a,b)=>Math.random()*(b-a)+a;
 
-    // ---------- Canvas ----------
+  
     const cvs=document.getElementById('game'); const ctx=cvs.getContext('2d');
     const W=cvs.width,H=cvs.height, GROUND=H-80;
 
-    // ---------- Difficulty ----------
+    
     const DIFF={
       easy:{   throwEvery:[1.6,2.2], spread:0.10, wind:[-6,6],   speed:[520,640] },
       normal:{ throwEvery:[1.2,1.8], spread:0.14, wind:[-10,10], speed:[560,700] },
@@ -87,13 +87,13 @@
     };
     let settings=DIFF.normal;
 
-    // ---------- Entities ----------
+    
     const thrower={ x:120, y:GROUND-110, w:50, h:110, arm:0 };
     const catcher={ x:W-200, y:GROUND-80, w:46, h:78, vx:0, catching:false, catchTimer:0 };
     let pots=[], shards=[];
     let wind=0, nextThrow=1.4;
 
-    // ---------- Speech Bubbles ----------
+    
     const say = { thrower:{text:'',t:0}, catcher:{text:'',t:0} };
     function speak(who,text,dur=1.6){ say[who].text=text; say[who].t=dur; }
     function drawBubble(x,y,text,align='center'){
@@ -111,13 +111,13 @@
       ctx.strokeStyle='rgba(255,255,255,0.5)';
       ctx.lineWidth=2;
       roundRect(bx,by,w,h,radius,true,true);
-      // tail
+   
       ctx.beginPath();
       ctx.moveTo(x,by+h);
       ctx.lineTo(x-8,by+h+10);
       ctx.lineTo(x+8,by+h);
       ctx.closePath(); ctx.fill(); ctx.stroke();
-      // text
+  
       ctx.fillStyle='#e9ecff';
       lines.forEach((l,i)=>ctx.fillText(l,bx+pad,by+pad+14+i*18));
       ctx.restore();
@@ -135,13 +135,13 @@
       if(stroke) ctx.stroke();
     }
 
-    // ---------- State ----------
+
     const STATE={MENU:0,PLAY:1,PAUSE:2,WIN:3,LOSE:4};
     let state=STATE.MENU;
     let tSurvive=0, score=0, lives=3, caught=0;
     const WIN_TARGET=10;
 
-    // ---------- Input ----------
+ 
     const keys={}; let spaceDown=false;
     addEventListener('keydown',e=>{
       const k=e.key.toLowerCase(); keys[k]=true;
@@ -179,7 +179,7 @@
       b.addEventListener('pointerleave',()=>{ if(k==='left') keys['arrowleft']=false; if(k==='right') keys['arrowright']=false; if(k==='catch') catcher.catching=false;});
     });
 
-    // ---------- UI ----------
+   
     const diffSel=document.getElementById('diff');
     diffSel.addEventListener('change',e=>settings=DIFF[e.target.value]||DIFF.normal);
     document.getElementById('startBtn').onclick=()=>{ if([STATE.MENU,STATE.WIN,STATE.LOSE].includes(state)) { reset(); state=STATE.PLAY; }};
@@ -200,7 +200,7 @@
 
     function updateHUD(){ livesEl.textContent=lives; scoreEl.textContent=Math.floor(score); timeEl.textContent=tSurvive.toFixed(1); caughtEl.textContent=caught; }
 
-    // ---------- Physics ----------
+    
     const GRAV=1500;
     function spawnPot(){
       const WALL_X = W - 240;
@@ -222,7 +222,7 @@
 
     function overlap(a,b){ return !(a.x+a.w<b.x || a.x>b.x+b.w || a.y+a.h<b.y || a.y>b.y+b.h); }
 
-    // ---------- Loop ----------
+    
     let last=performance.now();
     function loop(ts){
       const dt=Math.min(0.033,(ts-last)/1000); last=ts;
@@ -235,35 +235,35 @@
       tSurvive+=dt; score+=dt*5;
       thrower.arm=Math.max(0, thrower.arm-dt);
 
-      // bubble timers
+      
       if(say.thrower.t>0) say.thrower.t-=dt;
       if(say.catcher.t>0) say.catcher.t-=dt;
 
-      // wind
+      
       if(Math.random()<0.01){ wind = clamp(wind + rand(-6,6), settings.wind[0], settings.wind[1]); }
 
-      // throws
+      
       nextThrow-=dt;
       if(nextThrow<=0){ spawnPot(); nextThrow = rand(...settings.throwEvery); }
 
-      // catcher move
+      
       catcher.vx=0;
       if(keys['arrowleft']||keys['a']) catcher.vx=-360;
       if(keys['arrowright']||keys['d']) catcher.vx= 360;
       catcher.x = clamp(catcher.x + catcher.vx*dt, 80, W-80-catcher.w);
 
-      // catch pose
+      
       if(catcher.catching){ catcher.catchTimer = 0.15; }
       else catcher.catchTimer = Math.max(0, catcher.catchTimer - dt);
 
-      // pots
+      
       for(let i=pots.length-1;i>=0;i--){
         const p=pots[i];
         p.vy += GRAV*dt;
         p.vx += wind*dt;
         p.x += p.vx*dt; p.y += p.vy*dt; p.r += p.vr*dt;
 
-        // desk front invisible wall
+        
         const WALL_X = W - 240;
         const WALL_TOP = GROUND - 80;
         if (p.x + p.w > WALL_X && p.y + p.h > WALL_TOP) {
@@ -272,7 +272,7 @@
           p.vy *=  0.65;
         }
 
-        // ground
+        
         if(p.y + p.h >= GROUND){
           p.y = GROUND - p.h; breakPot(p); pots.splice(i,1);
           lives--; score = Math.max(0, score-15);
@@ -280,7 +280,7 @@
           continue;
         }
 
-        // catch window (slightly bigger)
+        
         const hands={ x: catcher.x-10, y: catcher.y-16, w: catcher.w+20, h: 30 };
         if(catcher.catchTimer>0 && overlap(p,hands)){
           pots.splice(i,1);
@@ -290,48 +290,48 @@
           continue;
         }
 
-        // cleanup
+        
         if(p.x<-120 || p.x>W+120){ pots.splice(i,1); }
       }
 
       updateHUD();
     }
 
-    // ---------- Render ----------
+    
     function render(){
-      // sky
+      
       const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0e1433'); g.addColorStop(1,'#0a0f24');
       ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
 
-      // background deco
+      
       ctx.save(); ctx.globalAlpha=0.22;
       for(let i=0;i<6;i++){ const x=120+i*150; ctx.fillStyle='#18224a'; ctx.fillRect(x, 80+(i%2)*16, 120, 10); ctx.fillStyle='#151d40'; ctx.fillRect(x+20, 120 + (i%3)*20, 100, 8); }
       ctx.restore();
 
-      // ground
+      
       ctx.fillStyle='#0b1128'; ctx.fillRect(0,GROUND,W,H-GROUND);
       ctx.fillStyle='rgba(255,255,255,0.07)'; for(let x=0;x<W;x+=40){ ctx.fillRect(x,GROUND-(x%80===0?8:4),20,2); }
 
-      // thrower (manager)
+      
       drawThrower();
       if(say.thrower.t>0){ drawBubble(thrower.x+28, thrower.y-54, say.thrower.text, 'center'); }
 
-      // catcher (employee)
+     
       drawCatcher();
-      // desk
+      
       ctx.fillStyle='#273361'; ctx.fillRect(W-240,GROUND-40,200,40);
       ctx.fillStyle='#1f274d'; ctx.fillRect(W-210,GROUND-84,60,36);
       ctx.fillStyle='#0a0f2b'; ctx.fillRect(W-205,GROUND-80,50,26);
       if(say.catcher.t>0){ drawBubble(catcher.x+catcher.w/2, catcher.y-60, say.catcher.text, 'center'); }
 
-      // wind
+      
       drawWind();
 
-      // pots & shards
+      
       pots.forEach(drawPot);
       shards.forEach(drawShard);
 
-      // overlays
+      
       drawOverlay();
     }
 
@@ -409,7 +409,7 @@
       ctx.font='16px system-ui'; lines.forEach((ln,i)=>ctx.fillText(ln, x+24, y+86+i*26));
     }
 
-    // boot
+    
     reset();
     requestAnimationFrame(loop);
   </script>
